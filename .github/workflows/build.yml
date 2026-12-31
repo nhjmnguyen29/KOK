@@ -1,21 +1,31 @@
+
 name: build
+
 on: [push, workflow_dispatch]
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - run: unzip -o the-king-of-kings-fabric-1.21.1.zip -d project
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
+
       - run: gradle build
-        working-directory: project
+        working-directory: project/the-king-of-kings
+
       - uses: actions/upload-artifact@v4
         with:
           name: mod
-          path: project/build/libs/*.jar
+          path: project/the-king-of-kings/build/libs/*.jar
+
