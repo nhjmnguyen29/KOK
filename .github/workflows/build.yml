@@ -14,77 +14,97 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Lấy mã nguồn từ GitHub
+      # 1. Lấy mã nguồn GitHub
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. Kiểm tra file ZIP
-      - name: Check Project ZIP
+      # 2. Hiển thị file trong repository
+      - name: List Repository Files
         run: |
-          if [ ! -f "the-king-of-kings-fabric-1.21.1.zip" ]; then
-            echo "ERROR: Project ZIP not found!"
+          echo "Repository files:"
+          find . -maxdepth 4 -type f
+
+      # 3. Tìm file ZIP dự án
+      - name: Find Project ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 4 -type f -iname '*king*1.21.1*.zip' | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Minecraft project ZIP not found!"
             exit 1
           fi
 
-      # 3. Giải nén mã nguồn
+          echo "Found project: $ZIP_FILE"
+          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
+
+      # 4. Giải nén dự án
       - name: Extract Project
         run: |
           mkdir -p project
-          unzip -o the-king-of-kings-fabric-1.21.1.zip -d project
+          unzip -o "$ZIP_FILE" -d project
 
-      # 4. Kiểm tra cấu trúc dự án
-      - name: Verify Project
+      # 5. Tìm build.gradle
+      - name: Locate Gradle Project
         run: |
-          if [ ! -f "project/the-king-of-kings/build.gradle" ]; then
+          BUILD_FILE=$(find project -maxdepth 5 -name build.gradle -type f | head -n 1)
+
+          if [ -z "$BUILD_FILE" ]; then
             echo "ERROR: build.gradle not found!"
-            find project -maxdepth 4 -type f
+            find project -maxdepth 5 -type f
             exit 1
           fi
 
-      # 5. Cố định phiên bản Fabric Loom
-      - name: Fix Fabric Loom Version
-        working-directory: project/the-king-of-kings
-        run: |
-          sed -i 's/1.7-SNAPSHOT/1.7.4/g' build.gradle
-          cat build.gradle
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "Project directory: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      # 6. Cài đặt Java 21
+      # 6. Sửa phiên bản Fabric Loom
+      - name: Fix Fabric Loom Version
+        run: |
+          sed -i 's/1.7-SNAPSHOT/1.7.4/g' "$PROJECT_DIR/build.gradle"
+          echo "Updated build.gradle:"
+          cat "$PROJECT_DIR/build.gradle"
+
+      # 7. Cài Java 21
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      # 7. Cài đặt Gradle
+      # 8. Cài Gradle 8.8
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
 
-      # 8. Kiểm tra Java và Gradle
+      # 9. Kiểm tra môi trường
       - name: Check Build Environment
         run: |
           java -version
           gradle --version
 
-      # 9. Build Minecraft Mod
+      # 10. Build mod
       - name: Build Mod
-        working-directory: project/the-king-of-kings
         run: gradle clean build --no-daemon --stacktrace
+        working-directory: ${{ env.PROJECT_DIR }}
 
-      # 10. Kiểm tra file JAR
+      # 11. Kiểm tra file JAR
       - name: Verify Build Output
-        working-directory: project/the-king-of-kings
         run: |
-          echo "Checking generated JAR files..."
-          ls -lah build/libs/
-          test -n "$(find build/libs -maxdepth 1 -name '*.jar' -print -quit)"
+          echo "Generated JAR files:"
+          find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -type f
 
-      # 11. Xuất file Mod
+          if ! find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -type f | grep -q .; then
+            echo "ERROR: No JAR file generated!"
+            exit 1
+          fi
+
+      # 12. Tải file mod
       - name: Upload Mod
         uses: actions/upload-artifact@v4
         with:
           name: THE-KING-OF-KINGS-1.21.1
-          path: project/the-king-of-kings/build/libs/*.jar
+          path: project/**/build/libs/*.jar
           if-no-files-found: error
           retention-days: 30
