@@ -5,35 +5,86 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build Minecraft Mod
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      # 1. Lấy mã nguồn từ GitHub
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract project
-        run: unzip -o the-king-of-kings-fabric-1.21.1.zip -d project
+      # 2. Kiểm tra file ZIP
+      - name: Check Project ZIP
+        run: |
+          if [ ! -f "the-king-of-kings-fabric-1.21.1.zip" ]; then
+            echo "ERROR: Project ZIP not found!"
+            exit 1
+          fi
 
+      # 3. Giải nén mã nguồn
+      - name: Extract Project
+        run: |
+          mkdir -p project
+          unzip -o the-king-of-kings-fabric-1.21.1.zip -d project
+
+      # 4. Kiểm tra cấu trúc dự án
+      - name: Verify Project
+        run: |
+          if [ ! -f "project/the-king-of-kings/build.gradle" ]; then
+            echo "ERROR: build.gradle not found!"
+            find project -maxdepth 4 -type f
+            exit 1
+          fi
+
+      # 5. Cố định phiên bản Fabric Loom
+      - name: Fix Fabric Loom Version
+        working-directory: project/the-king-of-kings
+        run: |
+          sed -i 's/1.7-SNAPSHOT/1.7.4/g' build.gradle
+          cat build.gradle
+
+      # 6. Cài đặt Java 21
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
+      # 7. Cài đặt Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
 
-      - name: Build mod
-        working-directory: project/the-king-of-kings
-        run: gradle build
+      # 8. Kiểm tra Java và Gradle
+      - name: Check Build Environment
+        run: |
+          java -version
+          gradle --version
 
-      - name: Upload mod
+      # 9. Build Minecraft Mod
+      - name: Build Mod
+        working-directory: project/the-king-of-kings
+        run: gradle clean build --no-daemon --stacktrace
+
+      # 10. Kiểm tra file JAR
+      - name: Verify Build Output
+        working-directory: project/the-king-of-kings
+        run: |
+          echo "Checking generated JAR files..."
+          ls -lah build/libs/
+          test -n "$(find build/libs -maxdepth 1 -name '*.jar' -print -quit)"
+
+      # 11. Xuất file Mod
+      - name: Upload Mod
         uses: actions/upload-artifact@v4
         with:
-          name: THE-KING-OF-KINGS
+          name: THE-KING-OF-KINGS-1.21.1
           path: project/the-king-of-kings/build/libs/*.jar
           if-no-files-found: error
+          retention-days: 30
