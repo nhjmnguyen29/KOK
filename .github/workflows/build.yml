@@ -1,0 +1,39 @@
+
+name: Build THE KING OF KINGS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: unzip -o the-king-of-kings-fabric-1.21.1.zip -d project
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build mod
+        working-directory: project/the-king-of-kings
+        run: gradle build
+
+      - name: Upload mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-KING-OF-KINGS
+          path: project/the-king-of-kings/build/libs/*.jar
+          if-no-files-found: error
